@@ -1,0 +1,7 @@
+name: canary proof caller dispatch
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  call:
+    uses: partsfoundry/crate-workflows/.github/workflows/canary-proof-temp.yml@changelog-canary-proof
