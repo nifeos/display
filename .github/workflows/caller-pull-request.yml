@@ -1,0 +1,7 @@
+name: canary proof caller pull_request
+on:
+  pull_request:
+permissions: {}
+jobs:
+  call:
+    uses: partsfoundry/crate-workflows/.github/workflows/canary-proof-temp.yml@changelog-canary-proof
