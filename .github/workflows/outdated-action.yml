@@ -1,0 +1,9 @@
+name: outdated action for Dependabot
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  outdated:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v2
