@@ -1,0 +1,21 @@
+[workspace]
+resolver = "3"
+members = ["crates/compositor"]
+exclude = ["compositor_program", "crates/compositor/fuzz"]
+
+# The compositor's per-pixel function, optimised even in a debug build: the behavior tests
+# compute `compositor::expected_screen_pixel` for every pixel of the scanout.
+[profile.dev.package.compositor]
+opt-level = 2
+
+# The no_std program binary has its own panic handler; host clippy builds it with the abort
+# strategy so rustc accepts that handler, matching the bare-metal targets.
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+panic = "abort"
+overflow-checks = true
+opt-level = "s"
+debug = false
+strip = "debuginfo"

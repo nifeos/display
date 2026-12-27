@@ -1,0 +1,23 @@
+name: proofs
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+  # A merge queue builds each entry on the current main and asks the required checks to report on
+  # that commit, so Kani and the falsification replays run again there. A workflow without this
+  # trigger starts no run for an entry, which then waits for checks that never arrive;
+  # `checks_requested` is the only activity type a merge group has.
+  merge_group:
+    types: [checks_requested]
+  # The push on main is what the release gate reads.
+  push:
+    branches: [main]
+  # For a push event GitHub lost: a dispatch on main runs the same jobs at the same commit, and the
+  # release gate accepts it there and on no other branch.
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proofs-compositor:
+    uses: partsfoundry/crate-workflows/.github/workflows/proofs.yml@f57aa19f78f243430f8034b437e03f6fffe7d1af # v39
+    with:
+      manifest-path: crates/compositor/Cargo.toml

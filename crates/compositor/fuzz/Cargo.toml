@@ -1,0 +1,31 @@
+[package]
+name = "fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+compositor = { path = ".." }
+
+# **Overflow checks and debug assertions ON in an optimised build**, which is not cargo-fuzz's
+# default profile text but is what its CLI already does. Stated here so the profile is true whatever
+# invokes it.
+[profile.release]
+debug = 1
+debug-assertions = true
+overflow-checks = true
+
+[[bin]]
+name = "compositor_session"
+path = "fuzz_targets/compositor_session.rs"
+test = false
+doc = false
+bench = false
+
+# Empty, which makes this directory a workspace root of its own rather than a member of the tree's.
+[workspace]

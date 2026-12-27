@@ -1,0 +1,40 @@
+# **A host test thread's default stack (2 MiB on macOS) is too small for `video_terminal::Vt`**
+# in nife's history; 16 MiB is comfortably past what any test here needs and costs nothing:
+# `RUST_MIN_STACK` only sets a floor libtest requests per spawned test thread, not memory
+# actually touched.
+[env]
+RUST_MIN_STACK = "16777216"
+
+# Fetch git dependencies through the git CLI, which retries a failed fetch net.retry times.
+[net]
+git-fetch-with-cli = true
+
+# `x86_64-unknown-none` defaults to a static-PIE, which a kernel cannot be: nothing relocates us,
+# and the boot trampoline is linked at a physical address 4 GiB below the rest of the image, so a
+# position-independent image would resolve its own symbols against whichever of the two worlds the
+# loader happened to pick as the base. The other two kernel targets are static already; this one
+# has to be told. The target's `code-model: kernel` is what fixes KERNEL_VA_BASE at
+# 0xffffffff80000000, and link-x86_64.ld's header explains why that is not a free choice.
+#
+# `--cfg aes_force_soft` is the second flag, and it is here rather than scoped to one package
+# because cargo has no way to ADD a flag: `RUSTFLAGS` and `--config target.*.rustflags` both
+# REPLACE this list, so scoping the cfg to the FS-server build would mean restating
+# `relocation-model=static` in the program's build, away from the paragraph above that explains
+# why the kernel needs it. One copy in one place, and the cost of that choice is stated here
+# rather than left to be discovered: EVERY crate built for this target gets the cfg, the kernel
+# included, because unlike aarch64 and riscv64 this architecture has one target for both the
+# kernel and userspace.
+#
+# It is inert everywhere but one crate. `aes` 0.8.4 picks its backend in `src/lib.rs` with
+# `cfg_if`, and every architecture-specific arm is gated `not(aes_force_soft)`; setting the cfg
+# selects the portable constant-time software backend in `aes/src/soft/` instead. Without it,
+# `aes` (which the vendored RedoxFS engine depends on unconditionally) fails to codegen at every
+# optimization level with
+# `rustc-LLVM ERROR: Do not know how to split the result of this operator!`, because this target is
+# `-mmx,-sse,+soft-float` and there is no 128-bit vector register to legalize an AES block into.
+#
+# BUGS: a typo in the cfg name is silent. `--cfg` on the command line is not checked against
+# `--check-cfg` by `unexpected_cfgs`, and pairing a `--check-cfg cfg(aes_force_soft)` here does not
+# change that. The build of the FS server that names the cfg is where a typo is caught.
+[target.x86_64-unknown-none]
+rustflags = ["-C", "relocation-model=static", "--cfg", "aes_force_soft"]

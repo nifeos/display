@@ -1,0 +1,31 @@
+[package]
+name = "compositor"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/nifeos/display"
+publish = false
+
+# The compositor contract: the scene (which windows exist, where, and in what stacking order), the
+# pure pixel arithmetic that turns several client surfaces into one screen honouring a damage
+# rectangle, and the byte that moves focus. The requests and the shared pages are
+# `moho_abi::compositor`'s. Pure logic, host-tested, no_std, so the compositor, its clients, the
+# kernel-side test, and the host-side scanout check share ONE definition and cannot drift. The
+# same split `moho_abi::terminal` makes for the terminal.
+#
+# Clipping and damage-rectangle intersection are where compositors have their bugs, and they are
+# arithmetic, so they belong in a crate whose tests run in milliseconds rather than in an emulator.
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
+unsafe_op_in_unsafe_fn = "warn"
+missing_docs = "warn"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "warn"
+cast_ptr_alignment = "warn"
+ptr_as_ptr = "warn"
+semicolon_if_nothing_returned = "warn"
+manual_let_else = "warn"
+doc_markdown = "warn"
