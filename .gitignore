@@ -1,5 +1,7 @@
 # Build output and what a crate's local gates write. Nothing here is source.
 /target
+/xtask/target
+/compositor_behavior_tests/target
 
 # A lane's notes and drafts, kept beside its worktree. Nothing here is source.
 /scratchpad/

@@ -39,3 +39,35 @@ jobs:
       allow-unpublished: true
       # Its dependency `moho_abi` refuses to build where a pointer is narrower than 64 bits.
       test-32-bit: false
+  # Name: provisional.
+  # The compositor's behavior tests boot the pinned nife kernel under QEMU and check the scanout
+  # from the host, one job per architecture.
+  compositor-behavior-tests-aarch64:
+    name: compositor behavior tests (aarch64)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: sudo apt-get update && sudo apt-get install -y qemu-system-arm qemu-system-riscv qemu-system-x86
+      - run: rustup toolchain install
+      - run: cargo xtask test --arch aarch64
+  # Name: provisional.
+  compositor-behavior-tests-riscv64:
+    name: compositor behavior tests (riscv64)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: sudo apt-get update && sudo apt-get install -y qemu-system-arm qemu-system-riscv qemu-system-x86
+      - run: rustup toolchain install
+      - run: cargo xtask test --arch riscv64
+  # Name: provisional.
+  compositor-behavior-tests-x86_64:
+    name: compositor behavior tests (x86_64)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: sudo apt-get update && sudo apt-get install -y qemu-system-arm qemu-system-riscv qemu-system-x86
+      - run: rustup toolchain install
+      - run: cargo xtask test --arch x86_64

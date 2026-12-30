@@ -1,0 +1,46 @@
+[package]
+name = "compositor_behavior_tests"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/nifeos/display"
+publish = false
+
+[[bin]]
+name = "compositor_behavior_tests"
+path = "src/main.rs"
+test = true
+bench = false
+
+[dependencies]
+kernel = { version = "0.1.0", git = "https://github.com/nifeos/nife", rev = "9df5fd9b85f1fc6d4c2b9080867e8b14f9c352d9", features = ["system_tests"] }
+
+[dev-dependencies]
+compositor = { version = "0.1.0", path = "../crates/compositor" }
+driver_process_contract = { version = "0.1.0", git = "https://github.com/nifeos/nife", rev = "9df5fd9b85f1fc6d4c2b9080867e8b14f9c352d9" }
+memory_address_kinds = { version = "0.1.0-pre.1", git = "https://github.com/partsfoundry/memory_address_kinds", rev = "708ac40ed8bbff77d27d8727938f4d90e5e0404d" }
+moho_abi = { version = "0.1.0-pre.2", git = "https://github.com/nifeos/moho_abi", rev = "a48dd443513375ebfe03098032bb13c4cc964dec" }
+page_frames = { version = "0.1.0", git = "https://github.com/partsfoundry/page_frames", rev = "6584a26b2ab8b6706f221cea7879dfffcf9bcae8" }
+video_terminal = { version = "0.1.0", git = "https://github.com/nifeos/nife", rev = "9df5fd9b85f1fc6d4c2b9080867e8b14f9c352d9" }
+
+# The compositor's per-pixel function, optimised even in a debug build: the behavior tests compute
+# `compositor::expected_screen_pixel` for every pixel of the scanout.
+[profile.dev.package.compositor]
+opt-level = 2
+
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+panic = "abort"
+overflow-checks = true
+opt-level = "s"
+debug = false
+strip = "debuginfo"
+
+# The pinned nife kernel depends on `compositor` from this repository; build it from this tree's
+# `crates/compositor` so the kernel, the tests and the six falsification patches see one source.
+[patch."https://github.com/nifeos/display"]
+compositor = { path = "../crates/compositor" }
+
+[workspace]

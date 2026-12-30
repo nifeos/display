@@ -1,0 +1,14 @@
+[package]
+name = "xtask"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/nifeos/display"
+publish = false
+
+[dependencies]
+compositor = { version = "0.1.0", path = "../crates/compositor" }
+driver_process_contract = { version = "0.1.0", git = "https://github.com/nifeos/nife", rev = "9df5fd9b85f1fc6d4c2b9080867e8b14f9c352d9" }
+nifefs = { version = "0.1.0", git = "https://github.com/nifeos/nifefs", rev = "01062b2a6a2a61a6c51d5c776370327ee22267c4" }
+
+[workspace]

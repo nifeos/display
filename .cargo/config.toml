@@ -1,3 +1,15 @@
+[alias]
+xtask = "run --quiet --manifest-path xtask/Cargo.toml --"
+
+# The three bare-metal targets the compositor's behavior tests boot, each through the QEMU runner
+# the xtask configures. The runners take the test ELF and attach one virtio-gpu-pci behind the
+# machine's IOMMU and nothing else.
+[target.aarch64-unknown-none-softfloat]
+runner = "helpers/qemu-runner-aarch64.sh"
+
+[target.riscv64imac-unknown-none-elf]
+runner = "helpers/qemu-runner-riscv64.sh"
+
 # **A host test thread's default stack (2 MiB on macOS) is too small for `video_terminal::Vt`**
 # in nife's history; 16 MiB is comfortably past what any test here needs and costs nothing:
 # `RUST_MIN_STACK` only sets a floor libtest requests per spawned test thread, not memory
@@ -37,4 +49,5 @@ git-fetch-with-cli = true
 # `--check-cfg` by `unexpected_cfgs`, and pairing a `--check-cfg cfg(aes_force_soft)` here does not
 # change that. The build of the FS server that names the cfg is where a typo is caught.
 [target.x86_64-unknown-none]
+runner = "helpers/qemu-runner-x86_64.sh"
 rustflags = ["-C", "relocation-model=static", "--cfg", "aes_force_soft"]
