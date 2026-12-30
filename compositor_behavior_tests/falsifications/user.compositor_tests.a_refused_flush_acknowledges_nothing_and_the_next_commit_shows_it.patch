@@ -1,0 +1,23 @@
+Falsifies `compositor_behavior_tests::compositor_tests::a_refused_flush_acknowledges_nothing_and_the_next_commit_shows_it`.
+
+Architecture: aarch64
+
+The defect: `serve_frame` ignores what `paint` returns, so it acknowledges a frame that the display
+refused and answers its `COMMIT` with success.
+
+Expected to fail: `assert_eq!` "the reply to a commit whose flush the display refused". Measured
+2026-12-30 (UTC): red, with `left: (0, 0)` against `right: (18446744073709551358, 0)`.
+
+diff --git a/compositor_program/src/main.rs b/compositor_program/src/main.rs
+index ca4c776..b05ce01 100644
+--- a/compositor_program/src/main.rs
++++ b/compositor_program/src/main.rs
+@@ -376,7 +376,7 @@ fn serve_frame(
+     }
+ 
+     if !damage.is_empty() {
+-        paint(n, damage, committed)?;
++        let _ = paint(n, damage, committed);
+     }
+ 
+     for (i, (seq, outcome)) in read
