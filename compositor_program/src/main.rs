@@ -1,5 +1,5 @@
-//! The compositor program (`compositor_program`): one screen, several mutually distrusting clients
-//! (milestone 33 (a compositor)).
+//! The compositor program (`compositor_program`): one screen, several mutually distrusting
+//! clients.
 //!
 //! It is `gpu_driver`'s client exactly as `painter` was, and holds only: slot 0, a report
 //! endpoint; slot 1, the display endpoint (WRITE, `FLUSH(damage)`); slot 2, the doorbell
@@ -7,21 +7,20 @@
 //! notification per focusable client (WRITE). Focus is which client's input ring it writes and
 //! which notification it signals, so a client with neither cannot be sent input. Its mappings are
 //! the scanout, the window-list page, the source's input ring, each focusable client's input ring
-//! and each client's control page and surface; it holds no device, interrupt, DMA authority or
-//! physical address. Nothing in a doorbell message is trusted. It makes no call to any client, so
+//! and each client's control page and surface; it holds no device, interrupt, direct memory access
+//! (DMA) authority or physical address. Nothing in a doorbell message is trusted. It makes no call to any client, so
 //! a client that never takes its input stalls nothing, and a client may ring the doorbell at any
 //! moment (`moho_abi::compositor`, "Input"). What can still stop the compositor is a display driver
-//! that never answers. A flush the display refuses is a refused `COMMIT`. See
-//! nifeos/record:notes/compositor.md.
+//! that never answers. A flush the display refuses is a refused `COMMIT`. See the compositor
+//! notes in the nifeos/record repository.
 //!
-//! Name: ratified 2026-07-30 (calef, DECISIONS §39, landed by milestone 46), replacing `compd`.
+//! Name: ratified 2026-07-30 (calef), replacing `compd`.
 //! Refused `compd` (the `-d` claim). Sharing the crate's name is deliberate: the crate is this
-//! program's logic and the program is its authority (DECISIONS §63).
+//! program's logic and the program is its authority.
 
 #![no_std]
-// Program entry points, not the crates/ library surface milestone 68's ratchet tracks
-// (DECISIONS §107): each `[[bin]]` is its own crate root with one `_start`, and 58 of them
-// documenting an OS-facing ABI entry point is not what the lint is for.
+// Program entry points: each `[[bin]]` is its own crate root with one `_start`, and documenting
+// an OS-facing ABI entry point is not what the lint is for.
 #![allow(missing_docs)]
 #![no_main]
 
@@ -44,7 +43,7 @@ use user_mode_runtime::{call, map_page_frame, notification_signal, receive_reque
 const REPORT: u64 = 0;
 const DISPLAY: u64 = 1;
 const DOORBELL: u64 = 2;
-/// The screen, one `PageFrame` capability naming the whole run (DECISIONS §102, milestone 142).
+/// The screen, one `PageFrame` capability naming the whole run.
 /// Before the scanout grew, the screen arrived as `SCREEN_PAGE_FRAMES` `Spawn::maps` entries, like
 /// everything else here; at 900 frames that no longer fits in the 1 KiB a spawn closure may capture
 /// (`kernel/src/thread.rs`'s own limit), so the compositor maps it itself, the same way
@@ -57,8 +56,7 @@ const INPUT: u64 = 5;
 
 /// Where the kernel maps what this process is given. Must match `compositor_service`.
 ///
-/// **`SCREEN_VIRTUAL_ADDRESS` claims a real span** (milestone 142 (a text display good enough that people use it
-/// instead of a GUI), DECISIONS §102 (a Frame names a run of pages)): 683 page frames at the
+/// **`SCREEN_VIRTUAL_ADDRESS` claims a real span**: 683 page frames at the
 /// 1120x624 scanout, up to 2.7 MiB from `SCREEN_VIRTUAL_ADDRESS`. Every other address here is clear of it:
 /// `WINDOW_LIST_VIRTUAL_ADDRESS`, `RING_VIRTUAL_ADDRESS` and `compositor_program::CLIENT_BASE` sit far past the 4 MiB the largest scanout this path has
 /// booted with (1280x720) needed. `SCREEN_VIRTUAL_ADDRESS` itself stays 2 MiB-aligned, so the run spans exactly
@@ -214,7 +212,7 @@ fn flush(damage: Rect) -> Result<(), Code> {
     // The pixels must be visible to whoever reads them next: the GPU driver in another address
     // space, and through it a device. A release fence is the portable way to say that (it lowers to
     // `dmb ish` on aarch64 and `fence` on RISC-V), and it belongs here rather than in arch code
-    // because this is a userspace program (DECISIONS rule 1).
+    // because this is a userspace program.
     //
     // PAIR: `barrier()` in components/src/gpu_driver.rs, which the driver issues before it moves the
     // virtqueue index and again before it notifies the device. The `call(DISPLAY, FLUSH, ...)` below
@@ -347,10 +345,10 @@ fn serve_frame(
         }
         committed[i] = true;
 
-        // The acquire half of each client's release (nifeos/record:notes/shared-page-audit.md finding 7):
+        // The acquire half of each client's release (finding 7 of nifeos/record's shared-page audit):
         // without it a fresh sequence can be read beside the previous frame's pixels.
-        // PAIR: each client's release fence in fixtures/src/window.rs and components/src/display_terminal.rs
-        // (milestone 43 (a second security audit)), and `publish_commit`'s in
+        // PAIR: each client's release fence in fixtures/src/window.rs and components/src/display_terminal.rs,
+        // and `publish_commit`'s in
         // kernel/src/user/compositor_service.rs, between the pixel/rectangle stores and the sequence
         // store loaded above.
         fence(Ordering::Acquire);
@@ -423,7 +421,7 @@ fn start(windows: u64, focusable: u64, _program_argument_2: u64) -> ! {
     let mut last_seq = [0u32; compositor::MAXIMUM_WINDOWS];
     let mut committed = [false; compositor::MAXIMUM_WINDOWS];
 
-    // The screen: one `PageFrame` capability naming the whole run (DECISIONS §102), mapped here
+    // The screen: one `PageFrame` capability naming the whole run, mapped here
     // instead of arriving as `Spawn::maps` entries. Before `publish`/`paint`, both of which touch
     // `screen()`.
     if !map_page_frame(SCREEN_FRAME, SCREEN_VIRTUAL_ADDRESS, true, BUDGET) {
@@ -453,8 +451,8 @@ fn start(windows: u64, focusable: u64, _program_argument_2: u64) -> ! {
         // One wait point, and everything arrives here: a client's HELLO or COMMIT, and the input
         // source's ring. `receive_request`'s `delivered` is the kernel-minted one-shot Reply naming
         // the caller, which is how a reply reaches whoever rang without this program ever knowing
-        // who that was. Anything else (a client's SEND_CAPABILITY; milestone 706 (a `CALL` server can tell
-        // a Reply from a delegation)) gets no reply, and a delegated capability is deleted rather
+        // who that was. Anything else (a client's SEND_CAPABILITY, which a `CALL` server can tell
+        // from a Reply or a delegation) gets no reply, and a delegated capability is deleted rather
         // than answered into.
         let req = receive_request(DOORBELL);
         // Both words, read before the reply capability is taken.
