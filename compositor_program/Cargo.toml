@@ -40,11 +40,11 @@ strip = "debuginfo"
 
 [dependencies]
 compositor = { version = "0.1.0", path = "../crates/compositor" }
-moho_abi = { version = "0.1.0-pre.2", git = "https://github.com/nifeos/moho_abi", rev = "a48dd443513375ebfe03098032bb13c4cc964dec", features = ["unstable"] }
-memory_address_kinds = { version = "0.1.0-pre.1", git = "https://github.com/partsfoundry/memory_address_kinds", rev = "708ac40ed8bbff77d27d8727938f4d90e5e0404d" }
-user_mode_runtime = { version = "0.1.0", git = "https://github.com/nifeos/user_mode_runtime", rev = "320b51ef48315adacb82cfd2443e8229566aaaf1" }
-startup_page_contract = { version = "0.1.0", git = "https://github.com/nifeos/nife", rev = "910c749ce10ad56ddd0ca324ef3c6e0747d108b1" }
-driver_process_contract = { version = "0.1.0", git = "https://github.com/nifeos/nife", rev = "910c749ce10ad56ddd0ca324ef3c6e0747d108b1" }
+moho_abi = { version = "0.1.0-pre.4", git = "https://github.com/nifeos/moho_abi", tag = "v0.1.0-pre.4", features = ["unstable"] }
+memory_address_kinds = { version = "0.1.0-pre.1", git = "https://github.com/partsfoundry/memory_address_kinds", tag = "v0.1.0-pre.1" }
+user_mode_runtime = { version = "0.1.0", git = "https://github.com/nifeos/user_mode_runtime", rev = "ea82da26fd9e8637c3383afd7e53127662044762" }
+startup_page_contract = { version = "0.1.0", git = "https://github.com/nifeos/nife", rev = "1209c10a44483f95d86b32f3c6f756c99a9df3b6" }
+driver_process_contract = { version = "0.1.0", git = "https://github.com/nifeos/nife", rev = "1209c10a44483f95d86b32f3c6f756c99a9df3b6" }
 
 # Empty, which makes this directory a workspace root of its own rather than a member of the tree's.
 [workspace]
