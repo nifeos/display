@@ -510,8 +510,9 @@ pub fn composite(screen: &mut [u32], sources: &[&[u32]], n: usize, damage: Rect)
 // Focus.
 // ================================================================================================
 
-/// The byte that moves focus to the next window: ASCII TAB. A policy decision, made in
-/// userspace, in the compositor, where window policy belongs; the kernel never sees it.
+/// The byte that moves focus to the next window: ASCII horizontal tabulation (TAB). A policy
+/// decision, made in userspace, in the compositor, where window policy belongs; the kernel never
+/// sees it.
 pub const FOCUS_NEXT: u8 = 0x09;
 
 /// What each process reports to whoever spawned it. Status, not contract: a client cannot ask for any
@@ -535,7 +536,7 @@ pub mod status {
     pub const WIN_REFUSED: u64 = 0xC33_0012;
     /// A capture-capable client read the screen: `send(REPORT, WIN_CAPTURED, digest, focused | count << 32)`.
     pub const WIN_CAPTURED: u64 = 0xC33_0013;
-    /// A client re-read its own surface after a neighbour attacked it:
+    /// A client re-read its own surface after a neighbor attacked it:
     /// `send(REPORT, WIN_INTACT, digest, 0)`. The witness that matters for isolation.
     pub const WIN_INTACT: u64 = 0xC33_0014;
     /// A client received input: `send(REPORT, WIN_INPUT, byte, count so far)`.

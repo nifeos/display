@@ -105,9 +105,9 @@ fn session(u: &mut Unstructured) -> ArbResult<()> {
                 let len = surfaces[i].len();
                 let start = u.choose_index(len)?;
                 let run = u.int_in_range(1..=64)?.min(len - start);
-                let colour: u32 = u.arbitrary()?;
+                let color: u32 = u.arbitrary()?;
                 for (k, p) in surfaces[i][start..start + run].iter_mut().enumerate() {
-                    *p = colour.wrapping_add(k as u32 * 0x0101_0101) ^ (i as u32) << 24;
+                    *p = color.wrapping_add(k as u32 * 0x0101_0101) ^ (i as u32) << 24;
                 }
             }
             if !u.ratio(2, 3)? {
