@@ -28,6 +28,7 @@
 use core::sync::atomic::{Ordering, fence};
 
 use compositor::{Rect, SCENE};
+use compositor_program::{control_virtual_address, surface_virtual_address};
 use driver_process_contract::compositor_input::COMPOSITOR_RINGS_KIND;
 use moho_abi::compositor::{
     self as interface, Request, control_page, input_ring, refusal, window_list,
@@ -56,38 +57,31 @@ const INPUT: u64 = 5;
 
 /// Where the kernel maps what this process is given. Must match `compositor_service`.
 ///
-/// **`SCREEN_VA` claims a real span** (milestone 142 (a text display good enough that people use it
+/// **`SCREEN_VIRTUAL_ADDRESS` claims a real span** (milestone 142 (a text display good enough that people use it
 /// instead of a GUI), DECISIONS §102 (a Frame names a run of pages)): 683 page frames at the
-/// 1120x624 scanout, up to 2.7 MiB from `SCREEN_VA`. Every other address here is clear of it:
-/// `WLIST_VA`, `RING_VA` and `CLIENT_BASE` sit far past the 4 MiB the largest scanout this path has
-/// booted with (1280x720) needed. `SCREEN_VA` itself stays 2 MiB-aligned, so the run spans exactly
+/// 1120x624 scanout, up to 2.7 MiB from `SCREEN_VIRTUAL_ADDRESS`. Every other address here is clear of it:
+/// `WINDOW_LIST_VIRTUAL_ADDRESS`, `RING_VIRTUAL_ADDRESS` and `compositor_program::CLIENT_BASE` sit far past the 4 MiB the largest scanout this path has
+/// booted with (1280x720) needed. `SCREEN_VIRTUAL_ADDRESS` itself stays 2 MiB-aligned, so the run spans exactly
 /// two page-table windows (`compositor_service`'s own `MAP_BUDGET_PAGES` comment has the
 /// arithmetic).
-const SCREEN_VA: u64 = moho_abi::layout::PAIR_PAGES
+const SCREEN_VIRTUAL_ADDRESS: u64 = moho_abi::layout::PAIR_PAGES
     .page(memory_address_kinds::VirtualCpuAddress::new(
         0x0000_0000_0080_0000,
     ))
     .start()
     .get();
-const WLIST_VA: u64 = moho_abi::layout::PAIR_PAGES
+const WINDOW_LIST_VIRTUAL_ADDRESS: u64 = moho_abi::layout::PAIR_PAGES
     .page(memory_address_kinds::VirtualCpuAddress::new(
         0x0000_0000_0c00_0000,
     ))
     .start()
     .get();
-const RING_VA: u64 = moho_abi::layout::PAIR_PAGES
+const RING_VIRTUAL_ADDRESS: u64 = moho_abi::layout::PAIR_PAGES
     .page(memory_address_kinds::VirtualCpuAddress::new(
         0x0000_0000_0c01_0000,
     ))
     .start()
     .get();
-const CLIENT_BASE: u64 = moho_abi::layout::PAIR_PAGES
-    .page(memory_address_kinds::VirtualCpuAddress::new(
-        0x0000_0000_0e00_0000,
-    ))
-    .start()
-    .get();
-const CLIENT_STRIDE: u64 = 0x0000_0000_0010_0000;
 
 // SAFETY: the spawner (`compositor_service`) lists this window on the startup page when a client
 // can have focus, and maps the page of each such client read/write before `_start` runs. Only
@@ -105,51 +99,50 @@ const E_FLUSH: u64 = 0x02;
 /// `PageFrame::MAP` of the screen ([`SCREEN_FRAME`]) was refused.
 const E_SCREEN: u64 = 0x03;
 
-fn ctl_va(i: usize) -> u64 {
-    CLIENT_BASE + i as u64 * CLIENT_STRIDE
-}
-
-fn surface_va(i: usize) -> u64 {
-    ctl_va(i) + 0x1000
-}
-
 /// Client `i`'s input ring page. Call it only for a focusable client: the others have no page.
 fn client_ring_virtual_address(i: usize) -> u64 {
     CLIENT_RINGS.virtual_address() + i as u64 * PAGE_BYTES
 }
 
-fn rd32(va: u64) -> u32 {
-    // SAFETY: `va` is inside a page the kernel mapped read/write into this process at spawn.
-    unsafe { core::ptr::read_volatile(va as *const u32) }
+fn rd32(virtual_address: u64) -> u32 {
+    // SAFETY: `virtual_address` is inside a page the kernel mapped read/write into this process at spawn.
+    unsafe { core::ptr::read_volatile(virtual_address as *const u32) }
 }
 
-fn wr32(va: u64, v: u32) {
+fn wr32(virtual_address: u64, v: u32) {
     // SAFETY: as above.
-    unsafe { core::ptr::write_volatile(va as *mut u32, v) }
+    unsafe { core::ptr::write_volatile(virtual_address as *mut u32, v) }
 }
 
 /// The scanout, as a slice. The compositor's whole output.
 ///
 /// # Safety
-/// The kernel maps exactly `SCREEN_PIXELS` pixels at [`SCREEN_VA`], read/write, shared with the
+/// The kernel maps exactly `SCREEN_PIXELS` pixels at [`SCREEN_VIRTUAL_ADDRESS`], read/write, shared with the
 /// GPU driver. No other thread in this process exists, so there is no aliasing question.
 fn screen() -> &'static mut [u32] {
     // SAFETY: see above.
-    unsafe { core::slice::from_raw_parts_mut(SCREEN_VA as *mut u32, compositor::SCREEN_PIXELS) }
+    unsafe {
+        core::slice::from_raw_parts_mut(
+            SCREEN_VIRTUAL_ADDRESS as *mut u32,
+            compositor::SCREEN_PIXELS,
+        )
+    }
 }
 
 /// Client `i`'s surface, as a slice. The pixels the client writes and this process only reads.
 fn source(i: usize) -> &'static [u32] {
-    // SAFETY: the kernel maps `SCENE[i].page_frames()` frames at `surface_va(i)`, which is at least
+    // SAFETY: the kernel maps `SCENE[i].page_frames()` frames at `surface_virtual_address(i)`, which is at least
     // `pixels()` words. Read-only use here by discipline: the client owns these pixels.
-    unsafe { core::slice::from_raw_parts(surface_va(i) as *const u32, SCENE[i].pixels()) }
+    unsafe {
+        core::slice::from_raw_parts(surface_virtual_address(i) as *const u32, SCENE[i].pixels())
+    }
 }
 
 /// Store a page's magic in one 8-byte write, which a reader loads in one.
-fn write_magic(va: u64, magic: [u8; 8]) {
-    // SAFETY: `va` is the start of a page the kernel mapped read/write into this process at spawn,
+fn write_magic(virtual_address: u64, magic: [u8; 8]) {
+    // SAFETY: `virtual_address` is the start of a page the kernel mapped read/write into this process at spawn,
     // so it is 8-byte aligned.
-    unsafe { core::ptr::write_volatile(va as *mut u64, u64::from_le_bytes(magic)) }
+    unsafe { core::ptr::write_volatile(virtual_address as *mut u64, u64::from_le_bytes(magic)) }
 }
 
 fn die(code: u64) -> ! {
@@ -162,7 +155,7 @@ fn die(code: u64) -> ! {
 /// messages carry no identity.
 fn publish(n: usize, focus: u32) {
     for (i, win) in SCENE.iter().take(n).enumerate() {
-        let c = ctl_va(i);
+        let c = control_virtual_address(i);
         wr32(c + control_page::WINDOW_OFFSET_BYTES as u64, i as u32);
         wr32(c + control_page::WIDTH_OFFSET_BYTES as u64, win.w);
         wr32(c + control_page::HEIGHT_OFFSET_BYTES as u64, win.h);
@@ -180,10 +173,16 @@ fn publish(n: usize, focus: u32) {
         );
     }
 
-    wr32(WLIST_VA + window_list::COUNT_OFFSET_BYTES as u64, n as u32);
-    wr32(WLIST_VA + window_list::FOCUSED_OFFSET_BYTES as u64, focus);
+    wr32(
+        WINDOW_LIST_VIRTUAL_ADDRESS + window_list::COUNT_OFFSET_BYTES as u64,
+        n as u32,
+    );
+    wr32(
+        WINDOW_LIST_VIRTUAL_ADDRESS + window_list::FOCUSED_OFFSET_BYTES as u64,
+        focus,
+    );
     for (i, win) in SCENE.iter().take(n).enumerate() {
-        let r = WLIST_VA
+        let r = WINDOW_LIST_VIRTUAL_ADDRESS
             + (window_list::RECORDS_OFFSET_BYTES + i * window_list::RECORD_SIZE_BYTES) as u64;
         wr32(
             r + window_list::RECORD_X_OFFSET_BYTES as u64,
@@ -200,7 +199,7 @@ fn publish(n: usize, focus: u32) {
     // A holder of this list may have no doorbell, so only the fence orders it.
     fence(Ordering::Release);
     write_magic(
-        WLIST_VA + window_list::MAGIC_OFFSET_BYTES as u64,
+        WINDOW_LIST_VIRTUAL_ADDRESS + window_list::MAGIC_OFFSET_BYTES as u64,
         window_list::MAGIC,
     );
 }
@@ -273,7 +272,7 @@ fn deliver(client: usize, produced: &mut u32, byte: u8) -> bool {
 /// goes into the focused client's ring, and each client that got one is signaled once. Nothing
 /// here waits on a client.
 fn drain_input(focusable: usize, input: &mut Input) {
-    let produced = rd32(RING_VA + input_ring::PRODUCED_OFFSET_BYTES as u64);
+    let produced = rd32(RING_VIRTUAL_ADDRESS + input_ring::PRODUCED_OFFSET_BYTES as u64);
     // PAIR: the release fences in `ring_publish` (components/src/keyboard_driver.rs) and
     // `put_typed` (kernel/src/user/compositor_service.rs), each between the bytes and the produced
     // count loaded above. No rendezvous covers this: any client's commit drains this ring, so the
@@ -284,7 +283,7 @@ fn drain_input(focusable: usize, input: &mut Input) {
     let (first, count) = input_ring::unread(input.taken, produced);
     let mut got = [false; compositor::MAXIMUM_WINDOWS];
     for k in 0..count {
-        let at = RING_VA + input_ring::byte_offset_bytes(first.wrapping_add(k)) as u64;
+        let at = RING_VIRTUAL_ADDRESS + input_ring::byte_offset_bytes(first.wrapping_add(k)) as u64;
         // SAFETY: inside the ring page, which the kernel mapped read/write.
         let byte = unsafe { core::ptr::read_volatile(at as *const u8) };
 
@@ -292,7 +291,7 @@ fn drain_input(focusable: usize, input: &mut Input) {
             if focusable > 0 {
                 input.focus = (input.focus + 1) % focusable as u32;
                 wr32(
-                    WLIST_VA + window_list::FOCUSED_OFFSET_BYTES as u64,
+                    WINDOW_LIST_VIRTUAL_ADDRESS + window_list::FOCUSED_OFFSET_BYTES as u64,
                     input.focus,
                 );
             }
@@ -314,7 +313,7 @@ fn drain_input(focusable: usize, input: &mut Input) {
     // (kernel/src/user/compositor_service.rs), each after it loads the consumed count.
     fence(Ordering::Release);
     wr32(
-        RING_VA + input_ring::CONSUMED_OFFSET_BYTES as u64,
+        RING_VIRTUAL_ADDRESS + input_ring::CONSUMED_OFFSET_BYTES as u64,
         input.taken,
     );
 }
@@ -341,7 +340,7 @@ fn serve_frame(
     let mut read: [Option<(u32, u32)>; compositor::MAXIMUM_WINDOWS] =
         [None; compositor::MAXIMUM_WINDOWS];
     for i in 0..n {
-        let c = ctl_va(i);
+        let c = control_virtual_address(i);
         let seq = rd32(c + control_page::SEQUENCE_OFFSET_BYTES as u64);
         if seq == last_seq[i] {
             continue; // an idle client costs nothing
@@ -384,7 +383,7 @@ fn serve_frame(
         .enumerate()
         .filter_map(|(i, r)| r.map(|r| (i, r)))
     {
-        let c = ctl_va(i);
+        let c = control_virtual_address(i);
         wr32(c + control_page::OUTCOME_OFFSET_BYTES as u64, outcome);
         // PAIR: none in this tree: no client here reads its outcome.
         fence(Ordering::Release);
@@ -410,7 +409,7 @@ fn paint(n: usize, damage: Rect, committed: &[bool]) -> Result<(), Code> {
 
 user_mode_runtime::program_entry!(start);
 
-fn start(windows: u64, focusable: u64, _arg2: u64) -> ! {
+fn start(windows: u64, focusable: u64, _program_argument_2: u64) -> ! {
     let n = windows as usize;
     let focusable = focusable as usize;
     if n > SCENE.len() || n > compositor::MAXIMUM_WINDOWS || focusable > n {
@@ -427,7 +426,7 @@ fn start(windows: u64, focusable: u64, _arg2: u64) -> ! {
     // The screen: one `PageFrame` capability naming the whole run (DECISIONS §102), mapped here
     // instead of arriving as `Spawn::maps` entries. Before `publish`/`paint`, both of which touch
     // `screen()`.
-    if !map_page_frame(SCREEN_FRAME, SCREEN_VA, true, BUDGET) {
+    if !map_page_frame(SCREEN_FRAME, SCREEN_VIRTUAL_ADDRESS, true, BUDGET) {
         die(E_SCREEN);
     }
 
