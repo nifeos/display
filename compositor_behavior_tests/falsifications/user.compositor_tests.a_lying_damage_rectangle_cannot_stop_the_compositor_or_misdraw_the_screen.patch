@@ -26,11 +26,11 @@ index 872fc18..178ea24 100644
 -        self.x.saturating_add(Self::extent(self.w))
 +        self.x + self.w as i32
      }
- 
+
      /// The first row past the rectangle. See [`right`](Self::right).
      pub const fn bottom(&self) -> i32 {
 -        self.y.saturating_add(Self::extent(self.h))
 +        self.y + self.h as i32
      }
- 
+
      /// An unsigned extent as the signed number it is added to an origin as, clamped rather than

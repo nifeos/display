@@ -14,10 +14,10 @@ index ca4c776..b05ce01 100644
 +++ b/compositor_program/src/main.rs
 @@ -376,7 +376,7 @@ fn serve_frame(
      }
- 
+
      if !damage.is_empty() {
 -        paint(n, damage, committed)?;
 +        let _ = paint(n, damage, committed);
      }
- 
+
      for (i, (seq, outcome)) in read
