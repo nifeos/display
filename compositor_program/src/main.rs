@@ -8,11 +8,11 @@
 //! which notification it signals, so a client with neither cannot be sent input. Its mappings are
 //! the scanout, the window-list page, the source's input ring, each focusable client's input ring
 //! and each client's control page and surface; it holds no device, interrupt, direct memory access
-//! (DMA) authority or physical address. Nothing in a doorbell message is trusted. It makes no call to any client, so
-//! a client that never takes its input stalls nothing, and a client may ring the doorbell at any
-//! moment (`moho_abi::compositor`, "Input"). What can still stop the compositor is a display driver
-//! that never answers. A flush the display refuses is a refused `COMMIT`. See the compositor
-//! notes in the nifeos/record repository.
+//! (DMA) authority or physical address. Nothing in a doorbell message is trusted. It makes no call
+//! to any client, so a client that never takes its input stalls nothing, and a client may ring the
+//! doorbell at any moment (`moho_abi::compositor`, "Input"). What can still stop the compositor is
+//! a display driver that never answers. A flush the display refuses is a refused `COMMIT`. See the
+//! compositor notes in the nifeos/record repository.
 //!
 //! Name: ratified 2026-07-30 (calef), replacing `compd`.
 //! Refused `compd` (the `-d` claim). Sharing the crate's name is deliberate: the crate is this
@@ -56,12 +56,12 @@ const INPUT: u64 = 5;
 
 /// Where the kernel maps what this process is given. Must match `compositor_service`.
 ///
-/// **`SCREEN_VIRTUAL_ADDRESS` claims a real span**: 683 page frames at the
-/// 1120x624 scanout, up to 2.7 MiB from `SCREEN_VIRTUAL_ADDRESS`. Every other address here is clear of it:
-/// `WINDOW_LIST_VIRTUAL_ADDRESS`, `RING_VIRTUAL_ADDRESS` and `compositor_program::CLIENT_BASE` sit far past the 4 MiB the largest scanout this path has
-/// booted with (1280x720) needed. `SCREEN_VIRTUAL_ADDRESS` itself stays 2 MiB-aligned, so the run spans exactly
-/// two page-table windows (`compositor_service`'s own `MAP_BUDGET_PAGES` comment has the
-/// arithmetic).
+/// **`SCREEN_VIRTUAL_ADDRESS` claims a real span**: 683 page frames at the 1120x624 scanout,
+/// up to 2.7 MiB from `SCREEN_VIRTUAL_ADDRESS`. Every other address here is clear of it:
+/// `WINDOW_LIST_VIRTUAL_ADDRESS`, `RING_VIRTUAL_ADDRESS` and `compositor_program::CLIENT_BASE`
+/// sit far past the 4 MiB the largest scanout this path has booted with (1280x720) needed.
+/// `SCREEN_VIRTUAL_ADDRESS` itself stays 2 MiB-aligned, so the run spans exactly two page-table
+/// windows (`compositor_service`'s own `MAP_BUDGET_PAGES` comment has the arithmetic).
 const SCREEN_VIRTUAL_ADDRESS: u64 = moho_abi::layout::PAIR_PAGES
     .page(memory_address_kinds::VirtualCpuAddress::new(
         0x0000_0000_0080_0000,
@@ -103,7 +103,8 @@ fn client_ring_virtual_address(i: usize) -> u64 {
 }
 
 fn rd32(virtual_address: u64) -> u32 {
-    // SAFETY: `virtual_address` is inside a page the kernel mapped read/write into this process at spawn.
+    // SAFETY: `virtual_address` is inside a page the kernel mapped read/write into this process
+    // at spawn.
     unsafe { core::ptr::read_volatile(virtual_address as *const u32) }
 }
 
@@ -115,8 +116,9 @@ fn wr32(virtual_address: u64, v: u32) {
 /// The scanout, as a slice. The compositor's whole output.
 ///
 /// # Safety
-/// The kernel maps exactly `SCREEN_PIXELS` pixels at [`SCREEN_VIRTUAL_ADDRESS`], read/write, shared with the
-/// GPU driver. No other thread in this process exists, so there is no aliasing question.
+/// The kernel maps exactly `SCREEN_PIXELS` pixels at [`SCREEN_VIRTUAL_ADDRESS`], read/write,
+/// shared with the GPU driver. No other thread in this process exists, so there is no aliasing
+/// question.
 fn screen() -> &'static mut [u32] {
     // SAFETY: see above.
     unsafe {
@@ -129,8 +131,9 @@ fn screen() -> &'static mut [u32] {
 
 /// Client `i`'s surface, as a slice. The pixels the client writes and this process only reads.
 fn source(i: usize) -> &'static [u32] {
-    // SAFETY: the kernel maps `SCENE[i].page_frames()` frames at `surface_virtual_address(i)`, which is at least
-    // `pixels()` words. Read-only use here by discipline: the client owns these pixels.
+    // SAFETY: the kernel maps `SCENE[i].page_frames()` frames at `surface_virtual_address(i)`,
+    // which is at least `pixels()` words. Read-only use here by discipline: the client owns these
+    // pixels.
     unsafe {
         core::slice::from_raw_parts(surface_virtual_address(i) as *const u32, SCENE[i].pixels())
     }
@@ -138,8 +141,8 @@ fn source(i: usize) -> &'static [u32] {
 
 /// Store a page's magic in one 8-byte write, which a reader loads in one.
 fn write_magic(virtual_address: u64, magic: [u8; 8]) {
-    // SAFETY: `virtual_address` is the start of a page the kernel mapped read/write into this process at spawn,
-    // so it is 8-byte aligned.
+    // SAFETY: `virtual_address` is the start of a page the kernel mapped read/write into this
+    // process at spawn, so it is 8-byte aligned.
     unsafe { core::ptr::write_volatile(virtual_address as *mut u64, u64::from_le_bytes(magic)) }
 }
 
@@ -345,12 +348,12 @@ fn serve_frame(
         }
         committed[i] = true;
 
-        // The acquire half of each client's release (finding 7 of nifeos/record's shared-page audit):
-        // without it a fresh sequence can be read beside the previous frame's pixels.
-        // PAIR: each client's release fence in fixtures/src/window.rs and components/src/display_terminal.rs,
-        // and `publish_commit`'s in
-        // kernel/src/user/compositor_service.rs, between the pixel/rectangle stores and the sequence
-        // store loaded above.
+        // The acquire half of each client's release (finding 7 of nifeos/record's shared-page
+        // audit): without it a fresh sequence can be read beside the previous frame's pixels.
+        // PAIR: each client's release fence in fixtures/src/window.rs and
+        // components/src/display_terminal.rs, and `publish_commit`'s in
+        // kernel/src/user/compositor_service.rs, between the pixel/rectangle stores and the
+        // sequence store loaded above.
         fence(Ordering::Acquire);
 
         // The client's rectangle is **untrusted input**: `commit_damage` clips it to the surface the
@@ -451,9 +454,9 @@ fn start(windows: u64, focusable: u64, _program_argument_2: u64) -> ! {
         // One wait point, and everything arrives here: a client's HELLO or COMMIT, and the input
         // source's ring. `receive_request`'s `delivered` is the kernel-minted one-shot Reply naming
         // the caller, which is how a reply reaches whoever rang without this program ever knowing
-        // who that was. Anything else (a client's SEND_CAPABILITY, which a `CALL` server can tell
-        // from a Reply or a delegation) gets no reply, and a delegated capability is deleted rather
-        // than answered into.
+        // who that was. Anything else (a client's SEND_CAPABILITY, which arrives as a delegation
+        // and never as a Reply) gets no reply, and a delegated capability is deleted rather than
+        // answered into.
         let req = receive_request(DOORBELL);
         // Both words, read before the reply capability is taken.
         let request = Request::decode(req.w0, req.w1);
