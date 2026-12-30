@@ -8,3 +8,22 @@
 # refused too, so this list can only shrink by a diff that says why. The old `<file>:<line> #
 # <reason>` form is still read, with a warning, until helpers/mutants_exempts_convert.py in the
 # template rewrites it.
+src/main.rs: replace rd32 -> u32 with 0 # the bare-metal program runs on no host; no host test reaches it
+src/main.rs: replace rd32 -> u32 with 1 # the bare-metal program runs on no host; no host test reaches it
+src/main.rs: replace wr32 with () # the bare-metal program runs on no host; no host test reaches it
+src/main.rs: replace screen -> &'static mut[u32] with Vec::leak(Vec::new()) # the bare-metal program runs on no host; no host test reaches it
+src/main.rs: replace screen -> &'static mut[u32] with Vec::leak(vec![0]) # the bare-metal program runs on no host; no host test reaches it
+src/main.rs: replace screen -> &'static mut[u32] with Vec::leak(vec![1]) # the bare-metal program runs on no host; no host test reaches it
+src/main.rs: replace source -> &'static[u32] with Vec::leak(Vec::new()) # the bare-metal program runs on no host; no host test reaches it
+src/main.rs: replace source -> &'static[u32] with Vec::leak(vec![0]) # the bare-metal program runs on no host; no host test reaches it
+src/main.rs: replace source -> &'static[u32] with Vec::leak(vec![1]) # the bare-metal program runs on no host; no host test reaches it
+src/main.rs: replace write_magic with () # the bare-metal program runs on no host; no host test reaches it
+src/main.rs: replace publish with () # the bare-metal program runs on no host; no host test reaches it
+src/main.rs: replace + with - in publish (3 mutants) # the bare-metal program runs on no host; no host test reaches it
+src/main.rs: replace + with * in publish (3 mutants) # the bare-metal program runs on no host; no host test reaches it
+src/main.rs: replace drain_input with () # the bare-metal program runs on no host; no host test reaches it
+src/main.rs: replace + with - in drain_input (4 mutants) # the bare-metal program runs on no host; no host test reaches it
+src/main.rs: replace + with * in drain_input (4 mutants) # the bare-metal program runs on no host; no host test reaches it
+src/main.rs: replace serve_frame -> Result<(), Code> with Ok(()) # the bare-metal program runs on no host; no host test reaches it
+src/main.rs: delete ! in start # the bare-metal program runs on no host; no host test reaches it
+src/main.rs: replace flush -> Result<(), Code> with Ok(()) # the bare-metal program runs on no host; no host test reaches it

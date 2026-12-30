@@ -57,7 +57,7 @@ fn a_lying_damage_rectangle_neither_panics_nor_leaves_its_surface() {
 /// An extent past `i32::MAX` clamps to the far edge of the number line rather than wrapping to
 /// a negative width, so a client's oversized rectangle reads as the huge one it claimed.
 #[test]
-fn an_extent_past_i32_max_clamps_rather_than_wraps() {
+fn an_extent_past_i32_maximum_clamps_rather_than_wraps() {
     assert_eq!(Rect::new(0, 0, u32::MAX, 1).right(), i32::MAX);
     assert_eq!(Rect::new(0, 0, 1, i32::MAX as u32 + 1).bottom(), i32::MAX);
 }
@@ -640,10 +640,11 @@ fn known_pixels_pin_the_pattern_arithmetic() {
     assert_eq!(background_pixel(16, 0), 0x0000_100c);
 }
 
-/// **The digest is FNV-1a 64 over exactly `w * h` pixels, in index order**, pinned against
-/// a value computed with an independent FNV-1a implementation. Every other checksum test in
-/// this crate compares the function to itself, so a digest that iterated one pixel short,
-/// or or-ed where it should xor, would agree with itself everywhere and never be seen.
+/// **The digest is the 64-bit Fowler-Noll-Vo (FNV) hash, variant 1a, over exactly `w * h`
+/// pixels, in index order**, pinned against a value computed with an independent FNV-1a
+/// implementation. Every other checksum test in this crate compares the function to itself, so
+/// a digest that iterated one pixel short, or or-ed where it should xor, would agree with itself
+/// everywhere and never be seen.
 #[test]
 fn the_surface_checksum_is_fnv1a_over_every_pixel() {
     // Six pixels with asymmetric bytes, as a 2x3 surface. FNV-1a 64: start at the offset
